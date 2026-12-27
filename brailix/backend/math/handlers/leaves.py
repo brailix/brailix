@@ -462,9 +462,26 @@ def _emit_mo(
         return
     profile = mctx.profile
 
+    # ``data-bk-tight`` (set by the frontend on a thousands-grouping comma,
+    # ``1,000``) marks a number-internal grouping separator rather than a
+    # list/coordinate comma: emit ``profile.thousands_sep`` (dot 3, GB/T
+    # 18028-2010 5.1.1 #4 & 5.1.4.2) tight, without resetting the number
+    # sign, matching prose numbers and single-<mn> ``1,000``.
+    tight = elem.get("data-bk-tight") is not None
+    if text == "," and tight and profile.thousands_sep:
+        cells.append(
+            BrailleCell(
+                dots=profile.thousands_sep,
+                role="thousands_sep",
+                source_span=mctx.span,
+                source_text=text,
+            )
+        )
+        return
+
     sym_cells = profile.math_symbol(text)
     role = profile.math_symbol_role(text)
-    space_before, space_after = profile.math_symbol_spaces(text)
+    space_before, space_after = profile.math_symbol_space_counts(text)
     spacing_enabled = profile.feature("math.op_spacing", True)
     if role is None and sym_cells is not None:
         # Symbol is in the table but has no role — profile JSON went
@@ -549,9 +566,11 @@ def _emit_mo(
                     for dots in op_mark
                 )
             else:
-                cells.append(blank_cell(mctx.span))
+                for _ in range(space_before):
+                    cells.append(blank_cell(mctx.span))
         else:
-            cells.append(blank_cell(mctx.span))
+            for _ in range(space_before):
+                cells.append(blank_cell(mctx.span))
     indicator = profile.math_symbol_indicator(text)
     if indicator is not None:
         # Category marker (⠫ symbol / ⠰ operation / ⠈ negation), emitted
@@ -569,12 +588,9 @@ def _emit_mo(
         )
         for dots in sym_cells
     )
-    # ``data-bk-tight`` (set by the frontend on a thousands-grouping comma,
-    # ``1,000``) suppresses the trailing space — the comma joins one quantity
-    # rather than separating list items, so it reads tight.
-    tight = elem.get("data-bk-tight") is not None
     if spacing_enabled and space_after and not tight:
-        cells.append(blank_cell(mctx.span))
+        for _ in range(space_after):
+            cells.append(blank_cell(mctx.span))
     # A tight thousands comma is part of ONE quantity, so it must NOT restart
     # the number sign (1,000 = ⠼⠁⠐⠚⠚⠚, a single number sign). Every other
     # number-breaking role — operators, relations, shapes, big-ops, delimiters
@@ -643,16 +659,101 @@ def _emit_mtext(
     if text.strip() and translator is not None:
         # latex2mathml encodes a literal space inside \text as U+00A0;
         # normalise it to a real space so the text path sees a word break.
-        # The translator's cells carry throwaway-document spans \u2014 rebase
-        # onto the formula's own span so proofread jumps land here.
-        cells.extend(
-            rebase_translated_cells(
-                translator(text.replace("\u00a0", " ")), mctx.span
-            )
+        # The translator's cells carry throwaway-document spans; rebase
+        # onto the formula's own span so proofread jumps land here, then
+        # apply the math text indicator (文字号, GB/T 18028-2010 5.4.2.4)
+        # to Chinese word runs.
+        translated = rebase_translated_cells(
+            translator(text.replace("\u00a0", " ")), mctx.span
         )
+        cells.extend(_apply_mtext_zh_text_prefix(translated, mctx))
     else:
         _emit_mtext_per_char(cells, mctx, text)
     mctx.need_number_sign = True
+
+
+def _is_zh_word_cell(cell: BrailleCell) -> bool:
+    return cell.role is not None and cell.role.startswith("zh_")
+
+
+def _apply_mtext_zh_text_prefix(
+    translated: list[BrailleCell], mctx: MathBrailleContext
+) -> list[BrailleCell]:
+    """Prefix Chinese word runs inside ``<mtext>`` with ``text.prefix``
+    (dot 4, GB/T 18028-2010 5.4.1 #17 & 5.4.2.4):
+
+    * 1 to 3 consecutive Chinese words: one prefix before each word.
+    * 4 or more consecutive Chinese words: two prefixes before the first
+      word and one before the last word; middle words carry none.
+
+    Non-Chinese segments (Latin words, digits, punctuation) are left
+    untouched and break a contiguous Chinese-word run.
+    """
+    prefix_dots = mctx.profile.math_structure("text.prefix")
+    if not prefix_dots or not translated:
+        return translated
+
+    parts: list[list[BrailleCell]] = []
+    is_space: list[bool] = []
+    i = 0
+    n = len(translated)
+    while i < n:
+        if translated[i].role == "space":
+            parts.append([translated[i]])
+            is_space.append(True)
+            i += 1
+        else:
+            j = i
+            while j < n and translated[j].role != "space":
+                j += 1
+            parts.append(translated[i:j])
+            is_space.append(False)
+            i = j
+
+    prefix_counts: dict[int, int] = {}
+    run: list[int] = []
+
+    def _flush_run() -> None:
+        if not run:
+            return
+        if len(run) >= 4:
+            prefix_counts[run[0]] = 2
+            prefix_counts[run[-1]] = 1
+        else:
+            for idx in run:
+                prefix_counts[idx] = 1
+        run.clear()
+
+    for idx, seg in enumerate(parts):
+        if is_space[idx]:
+            if not run or (idx > 0 and is_space[idx - 1]):
+                _flush_run()
+            continue
+        if _is_zh_word_cell(seg[0]):
+            run.append(idx)
+            if not _is_zh_word_cell(seg[-1]):
+                _flush_run()
+        else:
+            _flush_run()
+    _flush_run()
+
+    if not prefix_counts:
+        return translated
+
+    out: list[BrailleCell] = []
+    for idx, seg in enumerate(parts):
+        count = prefix_counts.get(idx, 0)
+        for _ in range(count):
+            for dots in prefix_dots:
+                out.append(
+                    BrailleCell(
+                        dots=dots,
+                        role="math_text_prefix",
+                        source_span=mctx.span,
+                    )
+                )
+        out.extend(seg)
+    return out
 
 
 def _emit_mtext_per_char(

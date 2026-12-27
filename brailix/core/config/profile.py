@@ -75,6 +75,9 @@ class BrailleProfile:
     math_digits_lower: dict[str, tuple[int, ...]] = _field(default_factory=dict)
     # per-symbol (space_before, space_after) flags; missing entries default to (False, False).
     math_symbol_spacing: dict[str, tuple[bool, bool]] = _field(default_factory=dict)
+    # per-symbol exact (space_before_count, space_after_count) blank counts
+    # (e.g. (1, 2) for ∵ / ∴ per GB/T 18028-2010 6.8.2.1).
+    math_symbol_spacing_counts: dict[str, tuple[int, int]] = _field(default_factory=dict)
     # Per-symbol role: one of "op"/"rel"/"delim"/"punct"/"shape"/"big_op"/"accent".
     # Lookup defaults to ``None``.
     math_symbol_roles: dict[str, str] = _field(default_factory=dict)
@@ -279,6 +282,16 @@ class BrailleProfile:
         """Return (space_before, space_after) flags for a math symbol.
         Missing/unknown symbols default to (False, False)."""
         return self.math_symbol_spacing.get(ch, (False, False))
+
+    def math_symbol_space_counts(self, ch: str) -> tuple[int, int]:
+        """Return exact (space_before_count, space_after_count) blank-cell
+        counts for a math symbol. Falls back to ``math_symbol_spacing``
+        (bool → 0/1) when no explicit count is recorded."""
+        counts = self.math_symbol_spacing_counts.get(ch)
+        if counts is not None:
+            return counts
+        before, after = self.math_symbol_spacing.get(ch, (False, False))
+        return (int(before), int(after))
 
     def math_symbol_role(self, ch: str) -> str | None:
         """Return the role of a math symbol — one of ``"op"``, ``"rel"``,

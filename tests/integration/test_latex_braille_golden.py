@@ -550,12 +550,12 @@ class TestVectors:
         assert render(pipe, r"$|\vec{v}|$") == "⠸⠰⠧⠘⠒⠂⠸"
 
     def test_vector_norm_double_bar(self, pipe):
-        # vector magnitude / norm ‖v⃗‖ = double vertical bar ⠻ … ⠻;
-        # ‖ ≠ the absolute-value |.
-        assert render(pipe, r"$\|\vec{v}\|$") == "⠻⠰⠧⠘⠒⠂⠻"
+        # vector magnitude / norm ‖v⃗‖ = double vertical bar ⠸⠂ … ⠸⠂
+        # (GB/T 18028-2010 6.2.1 #12: 456-2); ‖ ≠ the absolute-value |.
+        assert render(pipe, r"$\|\vec{v}\|$") == "⠸⠂⠰⠧⠘⠒⠂⠸⠂"
         # A bare norm also works and no longer reports MATH_UNKNOWN_SYMBOL.
         res = pipe.translate_text(r"$\|x\|$")
-        assert res.render() == "⠻⠰⠭⠻"
+        assert res.render() == "⠸⠂⠰⠭⠸⠂"
         assert not any(w.code.startswith("MATH_") for w in res.warnings)
 
     def test_zero_vector_has_no_arrow_dot(self, pipe):
@@ -630,9 +630,10 @@ class TestGeometryRelations:
         assert render(pipe, r"$\bot$") == "⠼⠄"
 
     def test_similar(self, pipe):
-        # similar = ⠔: \backsim(∽ U+223D) / \thicksim(∼ U+223C) hit.
+        # GB/T 18028-2010: similar ∽ (U+223D, \backsim) = ⠔ (dot 35);
+        # equivalence ∼ (U+223C, \thicksim) = ⠢ (dot 26).
         assert render(pipe, r"$\backsim$") == "⠔"
-        assert render(pipe, r"$\thicksim$") == "⠔"
+        assert render(pipe, r"$\thicksim$") == "⠢"
 
     def test_parallel_and_congruent_regression(self, pipe):
         # Regression: parallel ∥ ⠇⠇ and congruent ≅ ⠔⠶ were already
@@ -707,10 +708,19 @@ class TestFunctionAbbreviations:
 
 class TestText:
     def test_chinese_text_renders_as_chinese_braille(self, pipe):
-        # \text{速度} used to render as ⠀⠀ (two blank cells) + two
-        # MATH_UNKNOWN_TEXT_CHAR warnings; now it's real Chinese braille.
+        # \text{速度} gets the dot-4 text indicator (GB/T 18028-2010 5.4.2.4)
+        # followed by Chinese braille from the language path.
         res = pipe.translate_text(r"$\text{速度}$")
-        assert res.render() == "⠎⠥⠆⠙⠥⠆"
+        assert res.render() == "⠈⠎⠥⠆⠙⠥⠆"
+        assert not any(w.code.startswith("MATH_") for w in res.warnings)
+
+    def test_chinese_text_four_or_more_words_uses_doubled_open_single_last(
+        self, pipe
+    ):
+        # GB/T 18028-2010 5.4.2.4: 4+ contiguous Chinese words get two dot-4
+        # indicators before the first word and one before the last.
+        res = pipe.translate_text(r"$\text{速度 等于 路程 除以 时间}$")
+        assert res.render() == "⠈⠈⠎⠥⠆⠙⠥⠆⠀⠙⠼⠄⠬⠂⠀⠇⠥⠆⠟⠼⠂⠀⠟⠥⠂⠊⠄⠀⠈⠱⠂⠛⠩⠁"
         assert not any(w.code.startswith("MATH_") for w in res.warnings)
 
     def test_english_word_uses_one_letter_prefix_not_per_char(self, pipe):
@@ -727,8 +737,10 @@ class TestText:
 
     def test_chinese_text_inside_subscript(self, pipe):
         # \text nested in structure (v_{\text{初速度}}) routes through the
-        # language path too — the 速度 run appears, no unknown-char warning.
+        # language path too; the 速度 run appears with the text indicator,
+        # no unknown-char warning.
         res = pipe.translate_text(r"$v_{\text{初速度}}$")
+        assert "⠈" in res.render()
         assert "⠎⠥⠆⠙⠥⠆" in res.render()
         assert not any(w.code == "MATH_UNKNOWN_TEXT_CHAR" for w in res.warnings)
 
@@ -736,7 +748,33 @@ class TestText:
         # translate_math_inline is the live-preview entry the formula
         # editor calls; it must inject the same translator, or the preview
         # shows blanks while the document path works. Guards that wiring.
-        assert pipe.translate_math_inline(r"\text{速度}", "latex") == "⠎⠥⠆⠙⠥⠆"
+        assert pipe.translate_math_inline(r"\text{速度}", "latex") == "⠈⠎⠥⠆⠙⠥⠆"
+
+
+class TestGbT18028SymbolRegressions:
+    """End-to-end LaTeX regressions for GB/T 18028-2010 math symbols."""
+
+    def test_ne_no_space(self, pipe):
+        assert render(pipe, r"$a \neq b$") == "⠰⠁⠈⠶⠰⠃"
+
+    def test_ratio_u2236(self, pipe):
+        res = pipe.translate_text("$3 \u2236 5$")
+        assert res.render() == "⠼⠉⠐⠒⠼⠑"
+        assert not any(w.code.startswith("MATH_") for w in res.warnings)
+
+    def test_thousands_separator_dot_3(self, pipe):
+        assert render(pipe, "$2,500$") == "⠼⠃⠄⠑⠚⠚"
+
+    def test_double_vertical_bar_vert(self, pipe):
+        assert render(pipe, r"$\Vert x \Vert$") == "⠸⠂⠰⠭⠸⠂"
+        assert render(pipe, r"$\| x \|$") == "⠸⠂⠰⠭⠸⠂"
+
+    def test_therefore_one_before_two_after(self, pipe):
+        assert render(pipe, r"$a=b \therefore b=a$") == "⠰⠁⠀⠶⠰⠃⠀⠌⠄⠀⠀⠰⠃⠀⠶⠰⠁"
+
+    def test_colon_dot_36_space_after(self, pipe):
+        assert render(pipe, r"$P: x>0$") == "⠠⠏⠤⠀⠰⠭⠀⠕⠀⠼⠚"
+        assert render(pipe, r"$P \colon x>0$") == "⠠⠏⠤⠀⠰⠭⠀⠕⠀⠼⠚"
 
 
 # ---------------------------------------------------------------------------

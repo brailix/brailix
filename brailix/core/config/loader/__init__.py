@@ -206,6 +206,7 @@ def load_profile(
         math_structures=math["structures"],
         math_digits_lower=math["digits_lower"],
         math_symbol_spacing=math["symbol_spacing"],
+        math_symbol_spacing_counts=math["symbol_spacing_counts"],
         math_symbol_roles=math["symbol_roles"],
         math_symbol_accent_marks=math["symbol_accent_mark"],
         math_symbol_script_prefix_flags=math["symbol_script_prefix"],

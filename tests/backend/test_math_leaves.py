@@ -742,3 +742,194 @@ class TestBoldFontLetters:
         # not pick up the bold font sign (it stays its own char / path).
         cells, _ = emit(mml("<math><mi>ℤ</mi></math>"), profile)
         assert not any(c.role == "math_font" for c in cells)
+
+
+class TestMathSymbolsGbT18028:
+    """Backend leaf regressions for GB/T 18028-2010 math symbol rules."""
+
+    def test_ne_has_no_surrounding_spaces(self, profile):
+        cells, _ = emit(
+            mml("<math><mi>a</mi><mo>≠</mo><mi>b</mi></math>"), profile
+        )
+        assert not any(c.is_blank for c in cells)
+        assert [c.dots for c in cells] == [
+            (5, 6), (1,), (4,), (2, 3, 5, 6), (5, 6), (1, 2),
+        ]
+
+    def test_ratio_symbol_tight_and_resets_number_sign(self, profile):
+        cells, wc = emit(
+            mml("<math><mn>3</mn><mo>∶</mo><mn>5</mn></math>"), profile
+        )
+        assert not [w for w in wc if w.code.startswith("MATH_")]
+        assert not any(c.is_blank for c in cells)
+        assert [c.dots for c in cells] == [
+            (3, 4, 5, 6), (1, 4), (5,), (2, 5), (3, 4, 5, 6), (1, 5),
+        ]
+
+    def test_split_thousands_comma_uses_dot_3_and_keeps_number_run(
+        self, profile
+    ):
+        # latex2mathml splits 2,500 into <mn>2</mn><mo>,</mo><mn>500</mn>;
+        # normalizer tags the comma data-bk-tight="1" and backend emits
+        # profile.thousands_sep (dot 3) without restarting the number sign.
+        cells, _ = emit(
+            mml("<math><mn>2</mn><mo>,</mo><mn>500</mn></math>"), profile
+        )
+        assert [c.dots for c in cells] == [
+            (3, 4, 5, 6), (1, 2), (3,), (1, 5), (2, 4, 5), (2, 4, 5),
+        ]
+        assert roles(cells) == [
+            "number_sign", "math_digit", "thousands_sep",
+            "math_digit", "math_digit", "math_digit",
+        ]
+
+    def test_list_comma_still_uses_dot_5_with_space_after(self, profile):
+        cells, _ = emit(
+            mml("<math><mn>1</mn><mo>,</mo><mn>2</mn></math>"), profile
+        )
+        comma = next(c for c in cells if c.role == "math_punct")
+        assert comma.dots == (5,)
+        comma_idx = cells.index(comma)
+        assert cells[comma_idx + 1].is_blank
+
+    def test_double_vertical_bar_vert_uses_456_2(self, profile):
+        cells, _ = emit(
+            mml("<math><mo>‖</mo><mi>x</mi><mo>‖</mo></math>"), profile
+        )
+        assert [c.dots for c in cells] == [
+            (4, 5, 6), (2,), (5, 6), (1, 3, 4, 6), (4, 5, 6), (2,),
+        ]
+
+    def test_because_and_therefore_emit_one_before_two_after(self, profile):
+        cells, _ = emit(
+            mml("<math><mi>a</mi><mo>∴</mo><mi>b</mi></math>"), profile
+        )
+        rel_indices = [i for i, c in enumerate(cells) if c.role == "math_rel"]
+        assert len(rel_indices) == 2
+        first_rel, last_rel = rel_indices[0], rel_indices[-1]
+        assert cells[first_rel - 1].is_blank
+        assert not cells[first_rel - 2].is_blank
+        assert cells[last_rel + 1].is_blank
+        assert cells[last_rel + 2].is_blank
+        assert not cells[last_rel + 3].is_blank
+
+    def test_because_at_start_omits_leading_blank_keeps_two_after(
+        self, profile
+    ):
+        cells, _ = emit(
+            mml("<math><mo>∵</mo><mi>a</mi></math>"), profile
+        )
+        assert [c.dots for c in cells] == [
+            (1, 6), (1,), (), (), (5, 6), (1,),
+        ]
+
+    def test_colon_in_math_uses_dot_36_with_space_after(self, profile):
+        cells, _ = emit(
+            mml("<math><mi>P</mi><mo>:</mo><mi>x</mi></math>"), profile
+        )
+        assert [c.dots for c in cells] == [
+            (6,), (1, 2, 3, 4), (3, 6), (), (5, 6), (1, 3, 4, 6),
+        ]
+
+    def test_sim_and_backsim_distinguished(self, profile):
+        sim_cells, _ = emit(mml("<math><mo>∼</mo></math>"), profile)
+        backsim_cells, _ = emit(mml("<math><mo>∽</mo></math>"), profile)
+        assert [c.dots for c in sim_cells] == [(2, 6)]
+        assert [c.dots for c in backsim_cells] == [(3, 5)]
+
+    def test_mtext_chinese_word_prefix_rules(self, profile):
+        # GB/T 18028-2010 5.4.2.4: 1-3 Chinese words each get dot 4;
+        # 4+ contiguous Chinese words get dot 4 twice before first and
+        # once before last.
+        from brailix.backend.math import translate
+        from brailix.core.context import (
+            INLINE_TEXT_TRANSLATOR_KEY,
+            BackendContext,
+        )
+        from brailix.core.errors import RunMode, WarningCollector
+        from brailix.ir.braille import BrailleCell, blank_cell
+        from brailix.ir.inline import MathInline
+
+        def fake_zh_words(count: int):
+            def _translate(_text: str) -> list[BrailleCell]:
+                out: list[BrailleCell] = []
+                for idx in range(count):
+                    if idx > 0:
+                        out.append(blank_cell(None))
+                    out.append(
+                        BrailleCell(
+                            dots=(1,), role="zh_initial", source_text="w"
+                        )
+                    )
+                return out
+
+            return _translate
+
+        def run(count: int) -> list[tuple[int, ...]]:
+            wc = WarningCollector(mode=RunMode.NORMAL)
+            ctx = BackendContext(
+                profile="cn_current",
+                warnings=wc,
+                options={INLINE_TEXT_TRANSLATOR_KEY: fake_zh_words(count)},
+            )
+            tree = ET.fromstring("<math><mtext>词</mtext></math>")
+            node = MathInline(surface="", source="mathml", span=None, tree=tree)
+            return [c.dots for c in translate(node, ctx, profile)]
+
+        # 1 word: 4 + w
+        assert run(1) == [(4,), (1,)]
+        # 2 words: 4 + w + blank + 4 + w
+        assert run(2) == [(4,), (1,), (), (4,), (1,)]
+        # 3 words: 4 + w + blank + 4 + w + blank + 4 + w
+        assert run(3) == [(4,), (1,), (), (4,), (1,), (), (4,), (1,)]
+        # 4 words: 4, 4 + w + blank + w + blank + w + blank + 4 + w
+        assert run(4) == [
+            (4,), (4,), (1,), (), (1,), (), (1,), (), (4,), (1,),
+        ]
+
+    def test_mtext_mixed_zh_punct_and_latin_breaks_run(self, profile):
+        # Trailing punctuation or a non-zh segment breaks a contiguous
+        # Chinese-word run; non-zh cells receive no text prefix.
+        from brailix.backend.math import translate
+        from brailix.core.context import (
+            INLINE_TEXT_TRANSLATOR_KEY,
+            BackendContext,
+        )
+        from brailix.core.errors import RunMode, WarningCollector
+        from brailix.ir.braille import BrailleCell, blank_cell
+        from brailix.ir.inline import MathInline
+
+        def fake_mixed(_text: str) -> list[BrailleCell]:
+            return [
+                BrailleCell(dots=(1,), role="zh_initial", source_text="速"),
+                BrailleCell(dots=(5,), role="punct", source_text="，"),
+                blank_cell(None),
+                BrailleCell(dots=(5, 6), role="latin_letter", source_text="v"),
+                BrailleCell(dots=(1, 2, 3, 6), role="latin_letter", source_text="v"),
+                blank_cell(None),
+                BrailleCell(dots=(2,), role="zh_initial", source_text="度"),
+            ]
+
+        wc = WarningCollector(mode=RunMode.NORMAL)
+        ctx = BackendContext(
+            profile="cn_current",
+            warnings=wc,
+            options={INLINE_TEXT_TRANSLATOR_KEY: fake_mixed},
+        )
+        tree = ET.fromstring("<math><mtext>速，v 度</mtext></math>")
+        node = MathInline(surface="", source="mathml", span=None, tree=tree)
+        cells = translate(node, ctx, profile)
+        assert [c.dots for c in cells] == [
+            (4,), (1,), (5,), (), (5, 6), (1, 2, 3, 6), (), (4,), (2,),
+        ]
+
+    def test_space_counts_falls_back_to_bool_spacing(self):
+        from brailix.core.config import BrailleProfile
+
+        p = BrailleProfile(
+            name="custom",
+            language="zh-CN",
+            math_symbol_spacing={"+": (True, False)},
+        )
+        assert p.math_symbol_space_counts("+") == (1, 0)
+        assert p.math_symbol_space_counts("?") == (0, 0)

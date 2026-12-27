@@ -635,6 +635,8 @@ def _validate_math_symbols(
         _check_bool_flag(spec, "big_op", raw_key, relative)
         _check_bool_flag(spec, "script_prefix", raw_key, relative)
         _check_bool_flag(spec, "provisional", raw_key, relative)
+        _check_space_flag(spec, "space_before", raw_key, relative)
+        _check_space_flag(spec, "space_after", raw_key, relative)
         indicator = spec.get("indicator")
         if indicator is not None:
             if not isinstance(indicator, str) or not indicator:
@@ -753,3 +755,24 @@ def _check_bool_flag(
             f"{file}: entry {key!r} has non-bool {flag!r}: {value!r} "
             f"(expected true or false)"
         )
+
+
+def _check_space_flag(
+    spec: dict[str, Any], flag: str, key: str, file: str
+) -> None:
+    """Reject invalid values for ``space_before`` / ``space_after``.
+
+    Accepts ``bool`` (False → 0, True → 1) or a non-negative ``int``
+    blank-cell count (e.g. ``2`` for two trailing blanks).
+    """
+    if flag not in spec:
+        return
+    value = spec[flag]
+    if isinstance(value, bool):
+        return
+    if isinstance(value, int) and value >= 0:
+        return
+    raise ConfigurationError(
+        f"{file}: entry {key!r} has invalid {flag!r}: {value!r} "
+        f"(expected bool or non-negative int)"
+    )

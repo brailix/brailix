@@ -43,6 +43,9 @@
     "matrix": {
       "op_prefix": ["c_5"]
     },
+    "text": {
+      "prefix": ["c_4"]
+    },
     "accent": {
       "over":  ["c_45"],
       "under": ["c_56"],
