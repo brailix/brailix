@@ -1055,16 +1055,40 @@ class TestMathSymbolSupplement:
             assert p.math_symbol_indicator(ch) == "symbol"
 
     def test_geometry_relation_symbols(self):
-        # Geometry relations (the docx geometry-symbols section):
-        # perpendicular ⊥ ⠼⠄, similar ∼/∽ ⠔. latex2mathml codepoint trap —
-        # \\perp emits U+27C2 (≠ entity perp's U+22A5), both codepoints map to ⠼⠄.
+        # Geometry relations (GB/T 18028-2010 6.8.1 & 6.18.1):
+        # perpendicular ⊥ ⠼⠄, similar ∽ (U+223D) ⠔, equivalence ∼ (U+223C) ⠢.
+        # latex2mathml codepoint trap: \\perp emits U+27C2 (≠ entity perp's
+        # U+22A5); both codepoints map to ⠼⠄.
         p = load_profile("cn_current")
         assert p.math_symbol("⊥") == ((3, 4, 5, 6), (3,))        # U+22A5 (\bot / direct char)
         assert p.math_symbol("⟂") == ((3, 4, 5, 6), (3,))   # U+27C2 (output of \perp)
-        assert p.math_symbol("∼") == ((3, 5),)                   # U+223C similar (\thicksim / direct)
-        assert p.math_symbol("∽") == ((3, 5),)                   # U+223D similar (\backsim)
+        assert p.math_symbol("∼") == ((2, 6),)                   # U+223C equivalence (GB/T 18028-2010 6.18.1)
+        assert p.math_symbol("∽") == ((3, 5),)                   # U+223D similar (\backsim, GB/T 18028-2010 6.8.1)
         for ch in ["⊥", "⟂", "∼", "∽"]:
             assert p.math_symbol_role(ch) == "rel"
+
+    def test_math_symbol_dots_and_spacing_gb_t_18028(self):
+        # GB/T 18028-2010 symbol dot and spacing fixes (issue #159):
+        p = load_profile("cn_current")
+        # 6.1.2.1: ≠ has no surrounding spaces; ratio ∶ (U+2236) is 5-25, tight.
+        assert p.math_symbol_spaces("≠") == (False, False)
+        assert p.math_symbol("∶") == ((5,), (2, 5))
+        assert p.math_symbol_role("∶") == "rel"
+        assert p.math_symbol_spaces("∶") == (False, False)
+        # 6.2.1 #12: double vertical bar ‖ (Vert) is 456-2.
+        assert p.math_symbol("‖") == ((4, 5, 6), (2,))
+        assert p.math_symbol_role("‖") == "delim"
+        # 6.8.2.1: because ∵ and therefore ∴ take 1 blank before and 2 blanks after.
+        assert p.math_symbol_spaces("∵") == (True, True)
+        assert p.math_symbol_spaces("∴") == (True, True)
+        assert p.math_symbol_space_counts("∵") == (1, 2)
+        assert p.math_symbol_space_counts("∴") == (1, 2)
+        # 5.4.1 #10 & 5.4.2.1: colon : in math is dot 36 with 1 blank after.
+        assert p.math_symbol(":") == ((3, 6),)
+        assert p.math_symbol_role(":") == "punct"
+        assert p.math_symbol_spaces(":") == (False, True)
+        # 5.4.1 #17: text indicator (文字号) is dot 4.
+        assert p.math_structure("text.prefix") == ((4,),)
 
     def test_percent_permil_arrows_order_relations(self):
         # docx fraction / arrow / set-theory sections: percent sign % ⠼⠚⠴

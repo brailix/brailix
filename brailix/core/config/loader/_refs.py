@@ -528,6 +528,19 @@ def _resolve_nested_structures(
 # ---------------------------------------------------------------------------
 
 
+def _space_count(value: Any) -> int:
+    """Normalise a ``space_before`` / ``space_after`` value to a non-negative
+    blank-cell count (``False`` / ``None`` → 0, ``True`` → 1, positive int → n).
+    """
+    if value is None or value is False:
+        return 0
+    if value is True:
+        return 1
+    if isinstance(value, int) and value >= 0:
+        return value
+    return 0
+
+
 def _symbol_spacing_dict(payload: dict[str, Any]) -> dict[str, tuple[bool, bool]]:
     """Extract (space_before, space_after) flags from each symbol entry.
 
@@ -545,7 +558,28 @@ def _symbol_spacing_dict(payload: dict[str, Any]) -> dict[str, tuple[bool, bool]
         after = v.get("space_after")
         if before is None and after is None:
             continue
-        out[k] = (bool(before), bool(after))
+        out[k] = (_space_count(before) > 0, _space_count(after) > 0)
+    return out
+
+
+def _symbol_spacing_counts_dict(
+    payload: dict[str, Any],
+) -> dict[str, tuple[int, int]]:
+    """Extract exact (space_before_count, space_after_count) blank-cell counts
+    from each symbol entry (supports multi-blank spacing such as ``space_after: 2``
+    for ``because`` / ``there4`` per GB/T 18028-2010 6.8.2.1).
+    """
+    out: dict[str, tuple[int, int]] = {}
+    for k, v in payload.items():
+        if _is_metadata_key(k):
+            continue
+        if not isinstance(v, dict):
+            continue
+        before = v.get("space_before")
+        after = v.get("space_after")
+        if before is None and after is None:
+            continue
+        out[k] = (_space_count(before), _space_count(after))
     return out
 
 

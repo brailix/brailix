@@ -56,8 +56,8 @@
         {"src": "$3.14$", "expected": "⠼⠉⠂⠁⠙", "note": "decimal: number_sign + 3 + decimal_point + 14"},
         {"src": "$0.5$", "expected": "⠼⠚⠂⠑", "note": "decimal less than one"},
         {"src": "$2.71828$", "expected": "⠼⠃⠂⠛⠁⠓⠃⠓", "note": "long decimal"},
-        {"src": "$1,000$", "expected": "⠼⠁⠐⠚⠚⠚", "note": "thousands comma ⠐ tight, no space"},
-        {"src": "$1,000,000$", "expected": "⠼⠁⠐⠚⠚⠚⠐⠚⠚⠚", "note": "two tight thousands commas ⠐"}
+        {"src": "$1,000$", "expected": "⠼⠁⠄⠚⠚⠚", "note": "thousands separator dot-3 ⠄ tight, no space (GB/T 18028-2010 5.1.1 #4 & 5.1.4.2)"},
+        {"src": "$1,000,000$", "expected": "⠼⠁⠄⠚⠚⠚⠄⠚⠚⠚", "note": "two tight thousands separators ⠄"}
       ]
     },
     "mo": {
@@ -75,7 +75,8 @@
         {"src": "$a > b$", "expected": "⠰⠁⠀⠕⠀⠰⠃", "note": "greater than — spaced both sides"},
         {"src": "$a \\leq b$", "expected": "⠰⠁⠀⠪⠶⠰⠃", "note": "≤ = lt + equals"},
         {"src": "$a \\geq b$", "expected": "⠰⠁⠀⠕⠶⠰⠃", "note": "≥ = gt + equals"},
-        {"src": "$a \\neq b$", "expected": "⠰⠁⠀⠈⠶⠰⠃", "note": "≠ = not + equals"},
+        {"src": "$a \\neq b$", "expected": "⠰⠁⠈⠶⠰⠃", "note": "≠ = not + equals, no surrounding space (GB/T 18028-2010 6.1.2.1)"},
+        {"src": "$3 ∶ 5$", "expected": "⠼⠉⠐⠒⠼⠑", "note": "ratio ∶ (U+2236) 5-25, no surrounding space (GB/T 18028-2010 6.1.1 #12 & 6.1.2.1)"},
         {"src": "$a \\approx b$", "expected": "⠰⠁⠀⠢⠢⠰⠃", "note": "≈ ⠢⠢"},
         {"src": "$a \\equiv b$", "expected": "⠰⠁⠀⠰⠶⠰⠃", "note": "≡ ⠰⠶"},
         {"src": "$a \\cong b$", "expected": "⠰⠁⠀⠔⠶⠰⠃", "note": "congruent ≅ ⠔⠶"},
@@ -88,12 +89,17 @@
         {"src": "$A \\leftarrow B$", "expected": "⠠⠁⠀⠪⠒⠠⠃", "note": "← ⠪⠒"},
         {"src": "$A \\Rightarrow B$", "expected": "⠠⠁⠀⠶⠜⠠⠃", "note": "⇒ implies ⠶⠜"},
         {"src": "$A \\Leftrightarrow B$", "expected": "⠠⠁⠀⠣⠶⠜⠠⠃", "note": "⇔ equivalent ⠣⠶⠜"},
-        {"src": "$\\because a$", "expected": "⠡⠁⠰⠁", "note": "because ∵ ⠡⠁"},
-        {"src": "$\\therefore a$", "expected": "⠌⠄⠰⠁", "note": "therefore ∴ ⠌⠄"},
+        {"src": "$\\because a$", "expected": "⠡⠁⠀⠀⠰⠁", "note": "because ∵ ⠡⠁: 1 blank before when preceded, 2 blanks after (GB/T 18028-2010 6.8.2.1)"},
+        {"src": "$\\therefore a$", "expected": "⠌⠄⠀⠀⠰⠁", "note": "therefore ∴ ⠌⠄: 1 blank before when preceded, 2 blanks after (GB/T 18028-2010 6.8.2.1)"},
+        {"src": "$a=b \\therefore b=a$", "expected": "⠰⠁⠀⠶⠰⠃⠀⠌⠄⠀⠀⠰⠃⠀⠶⠰⠁", "note": "therefore mid-formula: 1 blank before, 2 blanks after (GB/T 18028-2010 6.8.2.1)"},
         {"src": "$\\infty$", "expected": "⠼⠿", "note": "∞ ⠼⠿"},
         {"src": "$(x)$", "expected": "⠣⠰⠭⠜", "note": "paren delims"},
         {"src": "$[x]$", "expected": "⠷⠰⠭⠾", "note": "bracket delims"},
         {"src": "$\\{x\\}$", "expected": "⠪⠰⠭⠕", "note": "brace delims"},
+        {"src": "$\\Vert x \\Vert$", "expected": "⠸⠂⠰⠭⠸⠂", "note": "double vertical bar ‖ 456-2 (GB/T 18028-2010 6.2.1 #12)"},
+        {"src": "$P: x>0$", "expected": "⠠⠏⠤⠀⠰⠭⠀⠕⠀⠼⠚", "note": "math colon dot-36 ⠤ with space_after (GB/T 18028-2010 5.4.1 #10 & 5.4.2.1)"},
+        {"src": "$a \\thicksim b$", "expected": "⠰⠁⠀⠢⠰⠃", "note": "equivalence ∼ (U+223C) dot-26 ⠢ (GB/T 18028-2010 6.18.1)"},
+        {"src": "$a \\backsim b$", "expected": "⠰⠁⠀⠔⠰⠃", "note": "similarity ∽ (U+223D) dot-35 ⠔ (GB/T 18028-2010 6.8.1)"},
         {"src": "$a, b$", "expected": "⠰⠁⠐⠀⠰⠃", "note": "math comma dot-5 ⠐ with space_after"},
         {"src": "$(1, 2)$", "expected": "⠣⠼⠁⠐⠀⠼⠃⠜", "note": "numeric coordinate: each list element restarts the number sign (the 2 is a number, not the letter b); the comma keeps its space (not a thousands group)"}
       ]
@@ -138,7 +144,7 @@
         {"src": "$\\text{x}$", "expected": "⠰⠭", "note": "mtext single char x"},
         {"src": "$\\text{hello}$", "expected": "⠰⠓⠑⠇⠇⠕", "note": "mtext word hello: single latin prefix"},
         {"src": "$\\text{a b}$", "expected": "⠰⠁⠀⠃", "note": "mtext with a space: a opens the run (⠰), U+00A0 → blank cell, b runs bare"},
-        {"src": "$\\text{速度}$", "expected": "⠎⠥⠆⠙⠥⠆", "note": "mtext Chinese → Chinese braille via the language path (was blank cells)"}
+        {"src": "$\\text{速度}$", "expected": "⠈⠎⠥⠆⠙⠥⠆", "note": "mtext Chinese → dot-4 text indicator (GB/T 18028-2010 5.4.2.4) + Chinese braille via the language path"}
       ]
     }
   }

@@ -405,9 +405,9 @@ def _tag_thousands_separators(elem: _ET.Element) -> None:
     """In-place: tag a thousands-grouping comma with ``data-bk-tight`` so the
     backend drops its trailing space.
 
-    ``1,000`` is one quantity, not a list, so its comma must read tight
-    (``⠼⠁⠐⠚⠚⠚``) rather than spaced like a coordinate / list comma (``a, b``
-    → ``⠰⠁⠐⠀⠰⠃``). latex2mathml splits ``1,000`` into
+    ``1,000`` is one quantity, not a list, so its comma must read as a tight
+    thousands separator (``⠼⠁⠄⠚⠚⠚``) rather than a spaced coordinate / list
+    comma (``a, b`` → ``⠰⠁⠐⠀⠰⠃``). latex2mathml splits ``1,000`` into
     ``<mn>1</mn><mo>,</mo><mn>000</mn>``; a comma counts as a thousands
     separator when a digit run precedes it and a bare three-digit run follows.
     A list / coordinate comma (``(x, y)``, ``(1, 2)``) is left untouched —

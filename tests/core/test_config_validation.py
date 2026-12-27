@@ -372,6 +372,48 @@ class TestMathSymbolIndicator:
             load_profile(name, root=tmp_path)
 
 
+class TestMathSymbolSpacingCounts:
+    def test_positive_int_space_after_accepted(self, tmp_path):
+        name = _write_profile(
+            tmp_path,
+            symbols={"there4": {
+                "role": "rel",
+                "cells": ["c_36"],
+                "space_before": True,
+                "space_after": 2,
+            }},
+        )
+        p = load_profile(name, root=tmp_path)
+        assert p.math_symbol_spaces("∴") == (True, True)
+        assert p.math_symbol_space_counts("∴") == (1, 2)
+
+    @pytest.mark.parametrize("bad_value", [-1, "2", 1.5, []])
+    def test_invalid_space_after_rejected(self, tmp_path, bad_value):
+        name = _write_profile(
+            tmp_path,
+            symbols={"there4": {
+                "role": "rel",
+                "cells": ["c_36"],
+                "space_after": bad_value,
+            }},
+        )
+        with pytest.raises(ConfigurationError, match="space_after"):
+            load_profile(name, root=tmp_path)
+
+    @pytest.mark.parametrize("bad_value", [-1, "1", 2.0])
+    def test_invalid_space_before_rejected(self, tmp_path, bad_value):
+        name = _write_profile(
+            tmp_path,
+            symbols={"plus": {
+                "role": "op",
+                "cells": ["c_2"],
+                "space_before": bad_value,
+            }},
+        )
+        with pytest.raises(ConfigurationError, match="space_before"):
+            load_profile(name, root=tmp_path)
+
+
 # ---------------------------------------------------------------------------
 # symbols.json: entity-key validation
 # ---------------------------------------------------------------------------

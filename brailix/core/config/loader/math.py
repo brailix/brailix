@@ -17,6 +17,7 @@ from brailix.core.config.loader._refs import (
     _resolve_digits,
     _resolve_nested_structures,
     _resolve_table,
+    _symbol_spacing_counts_dict,
     _symbol_spacing_dict,
 )
 
@@ -30,6 +31,7 @@ _EMPTY_MATH: dict[str, Any] = {
     "structures": {},
     "digits_lower": {},
     "symbol_spacing": {},
+    "symbol_spacing_counts": {},
     "symbol_roles": {},
     "symbol_accent_mark": {},
     "symbol_script_prefix": {},
@@ -77,6 +79,7 @@ def _load_math_table(
     sym_dict = _normalise_symbols_payload(sym_payload, pool, file=sym_rel)
     symbols = _resolve_table(sym_dict, pool, file=sym_rel)
     symbol_spacing = _symbol_spacing_dict(sym_dict)
+    symbol_spacing_counts = _symbol_spacing_counts_dict(sym_dict)
     symbol_roles = _flag_dict_str(sym_dict, "role")
     # Contextual accent kind ("arrow" / "bar"): a char tagged here renders
     # as a vector mark (over-arrow / short bar) when it sits in an accent
@@ -105,6 +108,7 @@ def _load_math_table(
         "structures": structures,
         "digits_lower": digits_lower,
         "symbol_spacing": symbol_spacing,
+        "symbol_spacing_counts": symbol_spacing_counts,
         "symbol_roles": symbol_roles,
         "symbol_accent_mark": symbol_accent_mark,
         "symbol_script_prefix": symbol_script_prefix,
