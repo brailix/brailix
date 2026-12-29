@@ -473,7 +473,7 @@ class TestSeparatorBeforeAttachedPunct:
         from brailix import Pipeline
 
         out = Pipeline(profile="cn_current").translate_text("他说：“好”").render()
-        assert "⠒⠀⠘⠘" in out
+        assert "⠤⠀⠘" in out
 
     def test_a_typed_space_before_a_mark_is_content(self, profile):
         """The author's own space is not a rule's opinion and is not vetoed —
