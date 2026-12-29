@@ -15,6 +15,7 @@
     "plusmn":   {"cells": ["plus", "minus"],    "role": "op",   "space_before": true},
     "mnplus":   {"cells": ["minus", "plus"],    "role": "op",   "space_before": true},
     "sdot":     {"cells": ["c_3"],              "role": "op"},
+    "middot":   {"cells": ["sdot"],             "role": "op"},
 
     "equals":   {"cells": ["c_2356"],           "role": "rel",  "space_before": true},
     "lt":       {"cells": ["c_246"],            "role": "rel",  "space_before": true, "space_after": true},

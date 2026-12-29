@@ -217,8 +217,10 @@ class TestList:
             ordered=False, blocks=[ListItem(inlines=[Word(surface="项", reading="xiang4")])],
         )
         out = expand_block(lst, ctx, profile)
-        roles = [c.role for c in out[0].cells]
-        assert "list_marker" in roles
+        cells = out[0].cells
+        assert [c.dots for c in cells if c.role == "list_marker"] == [(6,), (3,)]
+        assert cells[2].is_blank
+        assert not cells[3].is_blank
 
     def test_ordered_list_marker_uses_number(self, ctx, profile):
         lst = List(

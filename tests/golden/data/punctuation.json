@@ -27,7 +27,7 @@
         },
         {
           "src": "他说：好。",
-          "expected": "⠞⠔⠁⠀⠱⠕⠁⠒⠀⠓⠖⠄⠐⠆",
+          "expected": "⠞⠔⠁⠀⠱⠕⠁⠤⠀⠓⠖⠄⠐⠆",
           "note": "colon followed by clause"
         },
         {
@@ -82,12 +82,17 @@
         },
         {
           "src": "他说“好”。",
+          "expected": "⠞⠔⠁⠀⠱⠕⠁⠀⠘⠓⠖⠄⠘⠐⠆",
+          "note": "the closing double quote ⠘ touches the full stop ⠐⠆"
+        },
+        {
+          "src": "他说‘好’。",
           "expected": "⠞⠔⠁⠀⠱⠕⠁⠀⠘⠘⠓⠖⠄⠘⠘⠐⠆",
-          "note": "same at a closing quote: ”⠘⠘ then 。⠐⠆ with nothing between them"
+          "note": "each single quote takes two cells ⠘⠘, with no blank before the full stop"
         },
         {
           "src": "他说：“好”",
-          "expected": "⠞⠔⠁⠀⠱⠕⠁⠒⠀⠘⠘⠓⠖⠄⠘⠘⠀",
+          "expected": "⠞⠔⠁⠀⠱⠕⠁⠤⠀⠘⠓⠖⠄⠘⠀",
           "note": "the other direction: ：asks for a blank after and “ for one before — two rules, one blank. An opening mark keeps it, so the veto above is about what the next mark declares, not about marks being adjacent."
         }
       ]

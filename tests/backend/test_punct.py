@@ -148,15 +148,31 @@ class TestPunct:
         assert cells[0].role == "punct"
         assert not cells[0].is_blank
 
-    def test_middle_dot_trailing_space(self, ctx, profile):
-        # ``·`` carries space_after=true so it formats the same way
-        # whether it appears in body text or as the synthesized marker
-        # of an unordered list (see :func:`backend.block._list_marker_cells`).
-        cells = translate_punct(Punct(surface="·", span=Span(0, 1)), ctx, profile)
-        assert len(cells) == 2
-        assert cells[0].role == "punct"
-        assert cells[0].dots == (3,)
-        assert cells[1].is_blank
+    @pytest.mark.parametrize("profile_name", ["cn_current", "cn_ncb"])
+    @pytest.mark.parametrize(
+        "mark, expected",
+        [
+            ("：", [(3, 6), ()]),
+            (":", [(2, 5), ()]),  # ASCII colon keeps its own cell.
+            ("“", [(), (4, 5)]),
+            ("”", [(4, 5), ()]),
+            ("‘", [(), (4, 5), (4, 5)]),
+            ("’", [(4, 5), (4, 5), ()]),
+            ("·", [(6,), (3,), ()]),
+        ],
+    )
+    def test_chinese_punctuation_dots_and_spacing(self, profile_name, mark, expected):
+        # GF 0019-2018 §8. Both profiles use the same Chinese punctuation.
+        profile = load_profile(profile_name)
+        ctx = BackendContext(profile=profile_name)
+        span = Span(0, 1)
+        cells = translate_punct(Punct(surface=mark, span=span), ctx, profile)
+        assert [c.dots for c in cells] == expected
+        for cell in cells:
+            if not cell.is_blank:
+                assert cell.role == "punct"
+                assert cell.source_text == mark
+                assert cell.source_span == span
 
     def test_unknown_punct_emits_warning(self, ctx, profile):
         cells = translate_punct(Punct(surface="§", span=Span(0, 1)), ctx, profile)

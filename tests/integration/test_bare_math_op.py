@@ -189,6 +189,7 @@ class TestBareNonAsciiMathSymbol:
         # category Po, so it stays on the prose punctuation path — never the
         # math path — with no UNKNOWN and no math cells leaking in.
         r = pipe.translate_text("卡尔·马克思")
+        assert "⠠⠄⠀" in r.render()
         codes = _warn_codes(r)
         assert not any(c.startswith("MATH_") for c, _ in codes)
         assert not any(c == "UNKNOWN_PUNCT" and s == "·" for c, s in codes)
